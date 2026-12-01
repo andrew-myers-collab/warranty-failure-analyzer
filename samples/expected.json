@@ -1,0 +1,42 @@
+{
+  "asof": "2026-11-15",
+  "counts": {
+    "JOIN001": 3,
+    "JOIN002": 4,
+    "JOIN003": 3,
+    "DATA001": 3,
+    "DATA002": 2,
+    "DATA003": 2,
+    "DATE001": 2,
+    "WARR001": 5
+  },
+  "lines_dropped_with_claim": 7,
+  "flags": {
+    "RATE001": [
+      "P-BOARD / MDL-B"
+    ],
+    "EARLY001": [
+      "P-VALVE / MDL-C"
+    ]
+  },
+  "top_part_model": [
+    {
+      "rank": 1,
+      "key": "P-BOARD / MDL-B",
+      "failed_units": 36,
+      "exposed_units": 300
+    },
+    {
+      "rank": 2,
+      "key": "P-PUMP / MDL-A",
+      "failed_units": 11,
+      "exposed_units": 424
+    },
+    {
+      "rank": 3,
+      "key": "P-BOARD / MDL-C",
+      "failed_units": 6,
+      "exposed_units": 300
+    }
+  ]
+}
