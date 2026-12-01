@@ -1,5 +1,7 @@
 # warranty-failure-analyzer
 
+[![ci](https://github.com/andrew-myers-collab/warranty-failure-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-myers-collab/warranty-failure-analyzer/actions/workflows/ci.yml)
+
 Repair shops record the parts they use in one file. The warranty desk records claims in another. Nobody sees which part fails most often on which model. This tool joins repair lines to claims by serial number, cleans the data with eight named checks, and ranks failure rates by part, by model, and by part within model. It uses Wilson confidence intervals and flags pairs that fail unusually often or early. It counts and ranks. It does not decide a recall or a corrective action.
 
 ## Quick start
