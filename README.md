@@ -119,3 +119,7 @@ EARLY001  P-VALVE / MDL-C  share 83%
 - E. B. Wilson, "Probable inference, the law of succession, and statistical inference," J. Am. Stat. Assoc. 22 (1927).
 
 All data is synthetic.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
