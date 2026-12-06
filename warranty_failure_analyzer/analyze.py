@@ -2,6 +2,7 @@
 import math
 from collections import Counter, defaultdict
 from fractions import Fraction
+from statistics import NormalDist
 from typing import NamedTuple
 
 IDS = ("JOIN001", "JOIN002", "JOIN003", "DATA001", "DATA002", "DATA003", "DATE001", "WARR001")
@@ -22,9 +23,20 @@ def valid_qty(text):
     return text.isascii() and text.isdigit() and int(text) >= 1
 
 
-def run_checks(data, warranty_days=365):
-    """Apply the nine rules in order. Each row gets at most one reason."""
-    hits = {i: [] for i in IDS}
+def run_checks(data, warranty_days=365, asof=None):
+    """Apply the nine rules in order. Each row gets at most one reason.
+
+    With `asof`, rule 0 (ASOF001) runs first and drops claims and lines dated after it.
+    """
+    hits = {} if asof is None else {"ASOF001": []}
+    hits.update({i: [] for i in IDS})
+    claims, lines = data.claims, data.lines
+    if asof is not None:
+        claims = [c for c in data.claims if c.claim_date <= asof]
+        lines = [ln for ln in data.lines if ln.repair_date <= asof]
+        hits["ASOF001"] = [c.claim_id for c in data.claims if c.claim_date > asof] + [
+            f"{ln.serial}/{ln.part}/{ln.repair_date}" for ln in data.lines if ln.repair_date > asof
+        ]
     ships = {}
     for s in data.ships:
         ships.setdefault(s.serial, s)
@@ -33,7 +45,7 @@ def run_checks(data, warranty_days=365):
     seen, dropped, days = set(), set(), {}
     by_serial = defaultdict(list)
     kept_claims = []
-    for c in data.claims:
+    for c in claims:
         key = (c.serial, c.claim_date)
         if key in seen:
             hits["DATA001"].append(c.claim_id)
@@ -58,7 +70,7 @@ def run_checks(data, warranty_days=365):
         lst.sort(key=lambda c: c.claim_date)
 
     matched, pending, dropped_with_claim = Counter(), [], 0
-    for ln in data.lines:
+    for ln in lines:
         lkey = f"{ln.serial}/{ln.part}/{ln.repair_date}"
         if ln.serial not in ships:
             hits["JOIN003"].append(lkey)
@@ -92,13 +104,13 @@ def run_checks(data, warranty_days=365):
     return Checked(hits, kept_claims, kept_lines, dropped_with_claim, ships)
 
 
-def wilson(x, n):
-    """Wilson 95% interval (low, high) for x of n. Needs n > 0."""
+def wilson(x, n, z=Z):
+    """Wilson interval (low, high) for x of n. Default z gives 95%. Needs n > 0."""
     p = x / n
-    z2 = Z * Z
+    z2 = z * z
     denom = 1 + z2 / n
     center = (p + z2 / (2 * n)) / denom
-    half = Z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / denom
     return max(0.0, center - half), min(1.0, center + half)
 
 
@@ -180,9 +192,28 @@ def rank_rows(t, by="part-model"):
     return rows
 
 
-def find_flags(t):
-    """Return (hits, notes). Hits are RATE001 and EARLY001 dicts."""
+def tested_pairs(t):
+    """Count the pairs that RATE001 tests: enough failed units and a reference model."""
+    m = 0
+    for (part, model) in t.pm_exposed:
+        if t.pm_failed[(part, model)] >= MIN_FAILED and any(
+                k[0] == part and k[1] != model for k in t.pm_exposed):
+            m += 1
+    return m
+
+
+def bonferroni_z(m):
+    """Two-sided z for 5% family error over m tests. m = 1 gives 1.96."""
+    return NormalDist().inv_cdf(1 - 0.05 / (2 * max(m, 1)))
+
+
+def find_flags(t, adjust="none"):
+    """Return (hits, notes). Hits are RATE001 and EARLY001 dicts.
+
+    With adjust="bonferroni", RATE001 uses an adjusted z for the Wilson low bound.
+    """
     hits, notes = [], []
+    z = bonferroni_z(tested_pairs(t)) if adjust == "bonferroni" else Z
     for (part, model) in sorted(t.pm_exposed):
         failed = t.pm_failed[(part, model)]
         if failed < MIN_FAILED:
@@ -197,10 +228,13 @@ def find_flags(t):
         else:
             ref = Fraction(ref_f, ref_e)
             rate = Fraction(failed, exposed)
-            low, _ = wilson(failed, exposed)
+            low, _ = wilson(failed, exposed, z)
             if rate >= 2 * ref and low > float(ref):
-                hits.append({"id": "RATE001", "key": key, "rate": float(rate),
-                             "ref_rate": float(ref), "wilson_low": low})
+                hit = {"id": "RATE001", "key": key, "rate": float(rate),
+                       "ref_rate": float(ref), "wilson_low": low}
+                if adjust == "bonferroni":
+                    hit["adjusted_z"] = z
+                hits.append(hit)
         early = t.pm_early[(part, model)]
         if 2 * early > failed:
             hits.append({"id": "EARLY001", "key": key, "share": early / failed})
