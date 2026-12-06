@@ -154,4 +154,21 @@ expected = {
 with open(os.path.join(OUT, "expected.json"), "w", encoding="utf-8") as f:
     json.dump(expected, f, indent=2)
     f.write("\n")
+
+# Extra expected values, computed from the planted rows (not from the analyzer).
+CUT = date(2026, 9, 30)
+unit_days = {}
+for model, ship in ships.values():
+    unit_days[model] = unit_days.get(model, 0) + (min(ASOF, ship + timedelta(days=365)) - ship).days
+extra = {
+    "asof": ASOF.isoformat(),
+    "unit_days_by_model": unit_days,  # warranty 365 days
+    "asof_claims": {
+        "asof": CUT.isoformat(),
+        "ASOF001": sum(1 for _, d in claims if d > CUT) + sum(1 for ln in lines if ln[3] > CUT),
+    },
+}
+with open(os.path.join(OUT, "expected_extra.json"), "w", encoding="utf-8") as f:
+    json.dump(extra, f, indent=2, sort_keys=True)
+    f.write("\n")
 print(f"wrote {len(ships)} shipments, {len(claims)} claims, {len(lines)} lines to {OUT}")

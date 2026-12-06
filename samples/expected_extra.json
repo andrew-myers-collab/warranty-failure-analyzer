@@ -1,0 +1,12 @@
+{
+  "asof": "2026-11-15",
+  "asof_claims": {
+    "ASOF001": 84,
+    "asof": "2026-09-30"
+  },
+  "unit_days_by_model": {
+    "MDL-A": 108516,
+    "MDL-B": 77870,
+    "MDL-C": 77538
+  }
+}
